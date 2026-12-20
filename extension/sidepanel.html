@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apna Live Transcriber</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --surface: #131926;
+      --surface-elevated: #1b2436;
+      --border: #27324a;
+      --text: #eef2ff;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --accent: #8b5cf6;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 14px;
+      gap: 10px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand span {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-badge[data-state="recording"] {
+      color: #a7f3d0;
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .status-badge[data-state="recording"] .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+
+    .status-badge[data-state="connecting"],
+    .status-badge[data-state="reconnecting"],
+    .status-badge[data-state="stopping"] {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .status-badge[data-state="connecting"] .status-dot,
+    .status-badge[data-state="reconnecting"] .status-dot,
+    .status-badge[data-state="stopping"] .status-dot {
+      background: var(--warning);
+    }
+
+    .status-badge[data-state="error"] {
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.4);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .status-badge[data-state="error"] .status-dot {
+      background: var(--danger);
+    }
+
+    .api-key-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .settings-bar {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .sub-settings-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .sub-settings-bar[hidden] {
+      display: none;
+    }
+
+    .setting-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .setting-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .setting-select {
+      width: 100%;
+      min-width: 0;
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .setting-select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .api-key-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+
+    .api-key-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-save-key {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-save-key.saved {
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #243047;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-start {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-start:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-stop {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-screenshot {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(139, 92, 246, 0.14);
+      border-color: rgba(139, 92, 246, 0.4);
+      color: #ddd6fe;
+    }
+
+    .btn-screenshot:hover:not(:disabled) {
+      background: rgba(139, 92, 246, 0.28);
+      border-color: rgba(139, 92, 246, 0.65);
+    }
+
+    .kbd-hint {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e9d5ff;
+    }
+
+    .error-banner {
+      display: none;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fecaca;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    .transcript-box {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .transcript-box::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .transcript-box::-webkit-scrollbar-thumb {
+      background: #2f3b56;
+      border-radius: 999px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      max-width: 270px;
+      line-height: 1.55;
+    }
+
+    .empty-state strong {
+      color: var(--text);
+    }
+
+    .chunk {
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      word-break: break-word;
+    }
+
+    .chunk-time {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+      letter-spacing: 0.03em;
+    }
+
+    .chunk-text {
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .screenshot-chunk {
+      border-color: rgba(139, 92, 246, 0.28);
+      background: rgba(139, 92, 246, 0.07);
+    }
+
+    .screenshot-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .screenshot-header .chunk-time {
+      margin-bottom: 0;
+      color: #c4b5fd;
+    }
+
+    .remove-screenshot-btn {
+      padding: 1px 6px;
+      font-size: 13px;
+      line-height: 1.2;
+      border-radius: 5px;
+      border-color: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+    }
+
+    .remove-screenshot-btn:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .screenshot-thumb {
+      display: block;
+      width: 100%;
+      max-height: 180px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      cursor: zoom-in;
+      transition: opacity 0.15s ease;
+    }
+
+    .screenshot-thumb:hover {
+      opacity: 0.9;
+    }
+
+    .interim-line {
+      display: none;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-style: italic;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .interim-line.visible {
+      display: block;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+
+    .lightbox-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(5, 8, 14, 0.9);
+      padding: 16px;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-modal.visible {
+      display: flex;
+    }
+
+    .lightbox-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .lightbox-img {
+      max-width: 100%;
+      max-height: calc(100vh - 70px);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <h1>Apna Live Transcriber</h1>
+        <span>Deepgram Nova-3 • Real-Time</span>
+      </div>
+      <div id="statusBadge" class="status-badge" data-state="disconnected">
+        <span class="status-dot"></span>
+        <span id="statusText">Disconnected</span>
+      </div>
+    </header>
+
+    <div class="api-key-bar">
+      <input
+        id="apiKeyInput"
+        class="api-key-input"
+        type="password"
+        placeholder="Deepgram API Key"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button id="saveKeyBtn" class="btn-save-key" type="button">Save</button>
+    </div>
+
+    <div class="settings-bar">
+      <label class="setting-field" for="languageSelect">
+        <span class="setting-label">Language</span>
+        <select id="languageSelect" class="setting-select">
+          <option value="multi">Hinglish (HI + EN)</option>
+          <option value="en-IN">English (India)</option>
+          <option value="hi">Hindi (Pure)</option>
+        </select>
+      </label>
+      <label class="setting-field" for="modeSelect" title="DSA and Mathematics boost subject terminology; Normal uses standard transcription">
+        <span class="setting-label">Mode</span>
+        <select id="modeSelect" class="setting-select">
+          <option value="dsa">DSA</option>
+          <option value="math">Mathematics</option>
+          <option value="normal">Normal</option>
+        </select>
+      </label>
+    </div>
+
+    <div id="mathTopicRow" class="sub-settings-bar" hidden>
+      <label class="setting-field" for="mathTopicSelect">
+        <span class="setting-label">Math Topic</span>
+        <select id="mathTopicSelect" class="setting-select">
+          <option value="all">All Topics (Diff, Integ, Prob...)</option>
+          <option value="differentiation">Differentiation &amp; Limits</option>
+          <option value="integration">Integration &amp; Diff Eq</option>
+          <option value="probability">Probability &amp; P&amp;C</option>
+          <option value="algebra">Algebra, Matrices &amp; Trig</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="controls">
+      <button id="startBtn" class="btn-start" type="button">Start</button>
+      <button id="stopBtn" class="btn-stop" type="button" disabled>Stop</button>
+    </div>
+
+    <button id="screenshotBtn" class="btn-screenshot" type="button">
+      <span>Screenshot</span>
+      <span class="kbd-hint">Alt+S</span>
+    </button>
+
+    <div class="actions">
+      <button id="copyBtn" type="button" disabled>Copy</button>
+      <button id="clearBtn" type="button" disabled>Clear</button>
+      <button id="downloadBtn" type="button" disabled>Download .txt</button>
+      <button id="downloadHtmlBtn" type="button" disabled>Download .html</button>
+    </div>
+
+    <div id="errorBanner" class="error-banner" role="alert"></div>
+
+    <main id="transcriptBox" class="transcript-box" aria-live="polite">
+      <div id="emptyState" class="empty-state">
+        Save your <strong>Deepgram API Key</strong>, open your <strong>Apna College</strong> lecture, click <strong>Start</strong>, and press <strong>Alt+S</strong> anytime to snap board formulas.
+      </div>
+      <div id="interimLine" class="interim-line"></div>
+    </main>
+
+    <footer class="footer">
+      <span id="chunkCount">0 segments</span>
+      <span id="wordCount">0 words</span>
+    </footer>
+  </div>
+
+  <div id="lightboxModal" class="lightbox-modal" role="dialog" aria-modal="true" aria-label="Expanded screenshot">
+    <div class="lightbox-bar">
+      <span id="lightboxCaption">Screenshot</span>
+      <button id="closeLightboxBtn" type="button">Close ×</button>
+    </div>
+    <img id="lightboxImg" class="lightbox-img" alt="Expanded lecture screenshot" />
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>
